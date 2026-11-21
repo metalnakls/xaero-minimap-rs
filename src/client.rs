@@ -221,29 +221,11 @@ fn build_leaf_palette(game: &Game<'_>) -> LeafPalette {
                 palette.ice = *rgb;
             }
         }
-        let tinted_block = name.contains("leaves")
-            || matches!(name, "minecraft:vine" | "minecraft:lily_pad")
-            || book.states.get(id.0 as usize).is_some_and(|state| {
-                state
-                    .classes
-                    .iter()
-                    .any(|class| class.as_ref() == "LeavesBlock")
-            });
-        if !tinted_block {
-            continue;
-        }
         let sprites = states.state(id);
         let face = sprites.sides[Direction::Up as usize]
             .first()
             .or_else(|| sprites.sides.iter().find_map(|side| side.first()));
         let Some(face) = face else {
-            continue;
-        };
-        let texture = face.texture.as_str();
-        let rgb = *textures
-            .entry(texture.to_owned())
-            .or_insert_with(|| average_texture(&resources, texture));
-        let Some(rgb) = rgb else {
             continue;
         };
         let tint = if name == "minecraft:lily_pad" {
@@ -260,6 +242,31 @@ fn build_leaf_palette(game: &Game<'_>) -> LeafPalette {
                 // map colour instead of pretending a wrong tint.
                 Some(_) => continue,
             }
+        };
+        // Leaves are included whether or not their texture asks for a tint;
+        // other blocks only join when their visible face is biome-tinted, so
+        // grass blocks, grass plants and ferns draw texture-colour times tint
+        // the way Xaero's palette does. Dirt paths join untinted: their map
+        // colour is plain dirt while the top face is the yellowish trampled
+        // grass Xaero draws (~0x937841, the texture's own average).
+        let tinted_block = name.contains("leaves")
+            || matches!(name, "minecraft:vine" | "minecraft:lily_pad" | "minecraft:dirt_path")
+            || matches!(tint, LeafTint::Grass | LeafTint::Foliage)
+            || book.states.get(id.0 as usize).is_some_and(|state| {
+                state
+                    .classes
+                    .iter()
+                    .any(|class| class.as_ref() == "LeavesBlock")
+            });
+        if !tinted_block {
+            continue;
+        }
+        let texture = face.texture.as_str();
+        let rgb = *textures
+            .entry(texture.to_owned())
+            .or_insert_with(|| average_texture(&resources, texture));
+        let Some(rgb) = rgb else {
+            continue;
         };
         palette.states.insert(id.0, LeafColor { rgb, tint });
     }

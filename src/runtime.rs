@@ -3993,7 +3993,13 @@ pub mod maps {
     pub fn needs_grass_tint(name: &str) -> bool {
         matches!(
             name,
-            "minecraft:grass_block" | "minecraft:grass" | "minecraft:lily_pad"
+            "minecraft:grass_block"
+                | "minecraft:grass"
+                | "minecraft:short_grass"
+                | "minecraft:tall_grass"
+                | "minecraft:fern"
+                | "minecraft:large_fern"
+                | "minecraft:lily_pad"
         )
     }
 
@@ -4010,15 +4016,35 @@ pub mod maps {
         )
     }
 
-    /// The map colour of a block after its biome tint: a grass block's top is
-    /// drawn with the biome's grass colour, foliage leaves and vines with its
-    /// foliage colour, and birch and spruce keep the fixed shades the world
-    /// gives them. Unknown biomes keep `base`.
+    /// Per-channel `base * tint / 255`, the same multiply Xaero applies to
+    /// biome-tinted map colours (mca-selector's `apply_tint`).
+    fn apply_tint(base: u32, tint: u32) -> u32 {
+        let channel = |shift: u32| (((base >> shift) & 255) * ((tint >> shift) & 255)) / 255;
+        (channel(16) << 16) | (channel(8) << 8) | channel(0)
+    }
+
+    /// The map colour of a block after its biome tint. Xaero's palette gives
+    /// biome-tinted blocks a grey, texture-average base and multiplies the
+    /// tint into it (`apply_tint`): grass blocks sit near `0x939393`, oak
+    /// leaves and vines near `0x909090`. The texture-derived palette in the
+    /// sampler is preferred; these constants are its fallback. Unknown
+    /// biomes keep `base`.
     pub fn block_map_color(name: &str, base: u32, grass: Option<u32>, foliage: Option<u32>) -> u32 {
+        let tint = |base: u32, grey: u32, tint: Option<u32>| match tint {
+            Some(tint) => apply_tint(grey, tint),
+            None => base,
+        };
         match name {
-            "minecraft:grass_block" | "minecraft:grass" | "minecraft:lily_pad" => {
-                grass.map_or(base, |grass| grass & 0x00ff_ffff)
-            }
+            "minecraft:grass_block"
+            | "minecraft:grass"
+            | "minecraft:short_grass"
+            | "minecraft:tall_grass"
+            | "minecraft:fern"
+            | "minecraft:large_fern"
+            | "minecraft:lily_pad" => tint(base, 0x939393, grass),
+            // Dirt paths top out in trampled grass, not bare dirt; Xaero's
+            // palette value is the top texture's own average.
+            "minecraft:dirt_path" => 0x937841,
             "minecraft:birch_leaves" => 0x80a755,
             "minecraft:spruce_leaves" => 0x619961,
             "minecraft:oak_leaves"
@@ -4026,7 +4052,7 @@ pub mod maps {
             | "minecraft:acacia_leaves"
             | "minecraft:dark_oak_leaves"
             | "minecraft:mangrove_leaves"
-            | "minecraft:vine" => foliage.map_or(base, |foliage| foliage & 0x00ff_ffff),
+            | "minecraft:vine" => tint(base, 0x909090, foliage),
             _ => base,
         }
     }

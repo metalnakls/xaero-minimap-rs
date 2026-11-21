@@ -966,7 +966,7 @@ macro_rules! define_tests {
             fn grass_and_leaves_take_the_biome_colour_with_distinct_birch_and_oak() {
                 assert_eq!(
                     block_map_color("minecraft:grass_block", 0x7fb238, Some(0x91bd59), None),
-                    0x91bd59
+                    0x536c33
                 );
                 assert_eq!(
                     block_map_color("minecraft:grass_block", 0x7fb238, None, None),
@@ -978,11 +978,11 @@ macro_rules! define_tests {
                 );
                 assert_eq!(
                     block_map_color("minecraft:grass", 0x7fb238, Some(0xffffff), None),
-                    0xffffff
+                    0x939393
                 );
                 assert_eq!(
                     block_map_color("minecraft:oak_leaves", 0x7fb238, None, Some(0x59ae30)),
-                    0x59ae30
+                    0x32621b
                 );
                 assert_eq!(
                     block_map_color("minecraft:birch_leaves", 0x7fb238, None, Some(0x59ae30)),
@@ -994,11 +994,11 @@ macro_rules! define_tests {
                 );
                 assert_eq!(
                     block_map_color("minecraft:lily_pad", 0x3f7f3f, Some(0x91bd59), None),
-                    0x91bd59
+                    0x536c33
                 );
                 assert_eq!(
                     block_map_color("minecraft:vine", 0x3f6f2f, None, Some(0x4c763c)),
-                    0x4c763c
+                    0x2a4221
                 );
                 assert!(needs_grass_tint("minecraft:lily_pad"));
                 assert!(needs_foliage_tint("minecraft:vine"));
