@@ -3,6 +3,34 @@ use mod_api::{self, Hooks, KeyRegistration, Registrar, RegistrationContext, Sett
 pub mod runtime;
 use mod_api::*;
 
+// Only a single presentation can consume the map adapter's decision. Each
+// game frame sets it afresh, even if the previous frame skipped GUI hooks.
+thread_local! {
+    static MAP_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn prepare_map_frame(opaque: bool) {
+    MAP_ONLY.set(opaque);
+}
+
+fn take_map_frame(screen: Option<&str>) -> bool {
+    MAP_ONLY.replace(false) && screen == Some(runtime::MOD_ID)
+}
+
+#[cfg(test)]
+#[test]
+fn gui_only_is_one_frame_and_only_for_our_map() {
+    prepare_map_frame(true);
+    assert!(!take_map_frame(Some("another_mod")));
+    assert!(!take_map_frame(Some(runtime::MOD_ID)));
+    prepare_map_frame(true);
+    assert!(take_map_frame(Some(runtime::MOD_ID)));
+    assert!(!take_map_frame(Some(runtime::MOD_ID)));
+    prepare_map_frame(true);
+    prepare_map_frame(false);
+    assert!(!take_map_frame(Some(runtime::MOD_ID)));
+}
+
 #[derive(Default)]
 struct Mod;
 static INITIAL: std::sync::OnceLock<runtime::minimap::Settings> = std::sync::OnceLock::new();
@@ -98,6 +126,14 @@ impl Hooks for Mod {
                 0,
             ))
             .expect("valid minimap action");
+        }
+    }
+
+    fn render_frame(&self, host: &dyn ClientHost, _: &mut RenderFrameEvent) -> Flow {
+        if take_map_frame(host.mod_screen()) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
         }
     }
 
